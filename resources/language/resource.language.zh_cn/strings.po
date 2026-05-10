@@ -1,0 +1,88 @@
+# Kodi Media Center language file
+# Addon Name: Watch Track
+# Addon id: service.watch.track
+# Addon Provider: forbxy
+msgid ""
+msgstr ""
+"Project-Id-Version: service.watch.track\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: forbxy\n"
+"Language-Team: Chinese (China)\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgctxt "#32000"
+msgid "General"
+msgstr "常规"
+
+msgctxt "#32001"
+msgid "Track File"
+msgstr "跟踪文件"
+
+msgctxt "#32002"
+msgid "File path"
+msgstr "文件路径"
+
+msgctxt "#32003"
+msgid "Select / Create tracking file..."
+msgstr "选择 / 创建跟踪文件..."
+
+msgctxt "#32004"
+msgid "Select existing file"
+msgstr "选择已有文件"
+
+msgctxt "#32005"
+msgid "Create new tracking file"
+msgstr "在指定目录创建新跟踪文件"
+
+msgctxt "#32006"
+msgid "Cancel"
+msgstr "取消"
+
+msgctxt "#32007"
+msgid "Select save directory"
+msgstr "选择保存目录"
+
+msgctxt "#32008"
+msgid "watch_track.json created"
+msgstr "watch_track.json 已创建"
+
+msgctxt "#32009"
+msgid "Failed to create file"
+msgstr "文件创建失败"
+
+msgctxt "#32010"
+msgid "Sync settings"
+msgstr "同步设置"
+
+msgctxt "#32011"
+msgid "Sync on playback stop"
+msgstr "播放停止时同步"
+
+msgctxt "#32012"
+msgid "File check interval (seconds)"
+msgstr "文件检查间隔（秒）"
+
+msgctxt "#32020"
+msgid "Watch Track"
+msgstr "Watch Track"
+
+msgctxt "#32021"
+msgid "Track file not configured. Please set it in addon settings."
+msgstr "未配置跟踪文件路径，请在插件设置中配置。"
+
+msgctxt "#32022"
+msgid "Sync complete"
+msgstr "同步完成"
+
+msgctxt "#32023"
+msgid "Select tracking file"
+msgstr "选择跟踪文件"
+
+msgctxt "#32024"
+msgid "Create new tracking file in folder..."
+msgstr "在指定目录创建新跟踪文件..."

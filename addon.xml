@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<addon id="service.watch.track"
+       name="Watch Track"
+       version="1.0.0"
+       provider-name="forbxy">
+
+    <requires>
+        <import addon="xbmc.python" version="3.0.0"/>
+        <import addon="script.module.pymysql" version="1.1.0"/>
+    </requires>
+
+    <!-- 后台服务：监控播放停止、文件变化 -->
+    <extension point="xbmc.service" library="service.py" start="login"/>
+
+    <!-- 脚本入口：供设置页面按钮调用（选择/创建跟踪文件） -->
+    <extension point="xbmc.python.script" library="default.py"/>
+
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Watch history cloud sync</summary>
+        <summary lang="zh_CN">播放记录云同步</summary>
+        <description lang="zh_CN">通过云盘 JSON 文件在多个 Kodi 端之间同步播放记录，包括已观看次数、最后播放时间和续播进度。以 TMDB ID 标识电影，以 TMDB ID + SXXEXX 标识剧集。</description>
+        <platform>all</platform>
+    </extension>
+</addon>

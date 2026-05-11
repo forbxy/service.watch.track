@@ -20,5 +20,8 @@
         <summary lang="zh_CN">播放记录云同步</summary>
         <description lang="zh_CN">通过云盘 JSON 文件在多个 Kodi 端之间同步播放记录，包括已观看次数、最后播放时间和续播进度。以 TMDB ID 标识电影，以 TMDB ID + SXXEXX 标识剧集。</description>
         <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
     </extension>
 </addon>

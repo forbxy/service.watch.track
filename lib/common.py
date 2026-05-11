@@ -30,7 +30,13 @@ def log(msg, level=xbmc.LOGINFO):
     xbmc.log(f'[WatchTrack] {msg}', level)
 
 
-def notification(msg, title=ADDON_NAME, icon=xbmcgui.NOTIFICATION_INFO, time_ms=4000):
+def addon_icon():
+    return get_addon().getAddonInfo('icon')
+
+
+def notification(msg, title=ADDON_NAME, icon=None, time_ms=4000):
+    if icon is None:
+        icon = addon_icon()
     xbmcgui.Dialog().notification(title, msg, icon, time_ms)
 
 

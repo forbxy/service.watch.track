@@ -179,6 +179,21 @@ class SyncManager:
             self._closed = True
             _db.close()
 
+    def _get_sync_file_mtime(self, log_details=False):
+        stat_obj = xbmcvfs.Stat(self.file_path)
+        atime = float(stat_obj.st_atime())
+        mtime = float(stat_obj.st_mtime())
+        ctime = float(stat_obj.st_ctime())
+        size = int(stat_obj.st_size())
+
+        if log_details or mtime <= 0.0:
+            log(
+                f'Sync file stat raw: atime={atime:.1f}, mtime={mtime:.1f}, '
+                f'ctime={ctime:.1f}, size={size}, path: {self.file_path}'
+            )
+
+        return mtime
+
     def _load_shadow(self):
         if not xbmcvfs.exists(self._shadow_path):
             return {'track_file': self.file_path, 'movies': {}, 'episodes': {}}
@@ -293,7 +308,7 @@ class SyncManager:
                 raise
 
             # 记录本次写入的 mtime，避免下次轮询误判为外部变更
-            self._last_known_mtime = xbmcvfs.Stat(self.file_path).st_mtime()
+            self._last_known_mtime = self._get_sync_file_mtime()
             return True
         except Exception as e:
             log(f'Error writing JSON file: {e}\n{traceback.format_exc()}', xbmc.LOGERROR)
@@ -408,10 +423,22 @@ class SyncManager:
             shadow_episodes = shadow.get('episodes', {})
 
             # Step 3: 读取 JSON。读取失败视为异常故障，直接终止同步，避免误删本地记录。
+            try:
+                trace_file_mtime = self._get_sync_file_mtime()
+            except Exception:
+                log(f'Error reading sync file mtime before sync:\n{traceback.format_exc()}', xbmc.LOGWARNING)
+                trace_file_mtime = 0.0
+
             trace_data = self._load_trace_file()
             if trace_data is None:
                 log('sync aborted: failed to load sync file.', xbmc.LOGWARNING)
                 return False
+
+            track_file_update_count = 0
+            if trace_data.get('version') != FILE_FORMAT_VERSION:
+                track_file_update_count += 1
+            if any(key not in ('version', 'movies', 'episodes') for key in trace_data):
+                track_file_update_count += 1
 
             # Step 4: 判断是否需要全库扫描
             # 触发条件1：shadow 中有、watched 中没有 → 需要比对 idFile 区分"手动标记未观看"和"库重置"
@@ -441,7 +468,9 @@ class SyncManager:
                 current_id_file = kodi_all_movies.get(tmdb_id)
                 if current_id_file is not None and current_id_file == shadow_id_file:
                     # 该电影的 idFile 没变 → 手动标记未观看 → 从 JSON 删除
-                    trace_data.get('movies', {}).pop(tmdb_id, None)
+                    removed_movie = trace_data.get('movies', {}).pop(tmdb_id, None)
+                    if removed_movie is not None:
+                        track_file_update_count += 1
                     log(f'  Movie {tmdb_id} manually marked unwatched, removed from JSON '
                         f'(shadow_idFile={shadow_id_file} current_idFile={current_id_file})')
                 # 该电影的 idFile 变了 → 库重置，保留 JSON，后续 merge 写回 Kodi
@@ -452,7 +481,9 @@ class SyncManager:
                 shadow_id_file = shadow_episodes[key]
                 current_id_file = kodi_all_episodes.get(key)
                 if current_id_file is not None and current_id_file == shadow_id_file:
-                    trace_data.get('episodes', {}).pop(key, None)
+                    removed_episode = trace_data.get('episodes', {}).pop(key, None)
+                    if removed_episode is not None:
+                        track_file_update_count += 1
                     log(f'  Episode {key} manually marked unwatched, removed from JSON')
 
             merged_movies = {}
@@ -474,7 +505,10 @@ class SyncManager:
                             or m['player_state'] != kodi['player_state']):
                         movie_updates.append((kodi['idFile'], m))
                         log(f'  Movie {tmdb_id} "{kodi["title"]}" needs update')
-                    merged_movies[tmdb_id] = {k: v for k, v in m.items() if k not in _LOCAL_FIELDS}
+                    merged_movie = {k: v for k, v in m.items() if k not in _LOCAL_FIELDS}
+                    if merged_movie != file_rec:
+                        track_file_update_count += 1
+                    merged_movies[tmdb_id] = merged_movie
                 elif kodi:
                     if tmdb_id in shadow_movies:
                         # tracefile 没有但 shadow 有 → 其他设备删除了该记录（标记为未观看）→ 本机也清除
@@ -487,6 +521,7 @@ class SyncManager:
                         # shadow 也没有 → 本机新增记录，仅当有 lastplayed 时写入 tracefile
                         if kodi.get('lastplayed'):
                             merged_movies[tmdb_id] = {k: v for k, v in kodi.items() if k not in _LOCAL_FIELDS}
+                            track_file_update_count += 1
                             log(f'  Movie {tmdb_id} "{kodi["title"]}" only exists locally, keeping it in JSON')
                         else:
                             log(f'  Movie {tmdb_id} "{kodi["title"]}" only exists locally but has no lastplayed, skipping JSON write')
@@ -513,7 +548,10 @@ class SyncManager:
                             or m['player_state'] != kodi['player_state']):
                         episode_updates.append((kodi['idFile'], m))
                         log(f'  Episode {key} "{kodi["showtitle"]}" needs update')
-                    merged_episodes[key] = {k: v for k, v in m.items() if k not in _LOCAL_FIELDS}
+                    merged_episode = {k: v for k, v in m.items() if k not in _LOCAL_FIELDS}
+                    if merged_episode != file_rec:
+                        track_file_update_count += 1
+                    merged_episodes[key] = merged_episode
                 elif kodi:
                     if key in shadow_episodes:
                         # JSON 没有但 shadow 有 → 其他设备删除了该记录（标记为未观看）→ 本机也清除
@@ -526,6 +564,7 @@ class SyncManager:
                         # shadow 也没有 → 本机新增记录，仅当有 lastplayed 时写入 JSON
                         if kodi.get('lastplayed'):
                             merged_episodes[key] = {k: v for k, v in kodi.items() if k not in _LOCAL_FIELDS}
+                            track_file_update_count += 1
                 else:
                     new_id_file = kodi_all_episodes.get(key)
                     if new_id_file is not None:
@@ -539,9 +578,14 @@ class SyncManager:
                 'movies': merged_movies,
                 'episodes': merged_episodes,
             }
-            if not self._save_trace_file(new_file_data):
-                log('sync aborted: failed to write sync file, skip local updates.', xbmc.LOGERROR)
-                return False
+            if track_file_update_count > 0:
+                log(f'Sync file requires update, track_file_update_count={track_file_update_count}')
+                if not self._save_trace_file(new_file_data):
+                    log('sync aborted: failed to write sync file, skip local updates.', xbmc.LOGERROR)
+                    return False
+            else:
+                self._last_known_mtime = trace_file_mtime
+                log('Sync file content unchanged, skipped rewriting JSON.')
 
             # ---- 写回 Kodi ----
             kodi_db_updated = False
@@ -584,25 +628,36 @@ class SyncManager:
                 f'movies={len(merged_movies)} episodes={len(merged_episodes)} '
                 f'kodi_updates={len(movie_updates) + len(episode_updates)}')
             
+            
+            
             if kodi_write_failed:
                 log('Some Kodi records failed to update, shadow has been invalidated. Please check the logs for details.', xbmc.LOGERROR)
                 return False
             return True
+    
+
 
     def check_and_sync_if_changed(self):
         """检查文件 mtime，若被外部修改则执行 sync。返回是否触发了同步。"""
+        log('Checking sync file for external changes...')
         if not self._lock.acquire(blocking=False):
             log('Periodic sync skipped: sync lock is busy.', xbmc.LOGWARNING)
             return False
 
         try:
-            if self._closed or not self.file_path or not xbmcvfs.exists(self.file_path):
+            if self._closed or not self.file_path:
+                log('Periodic sync skipped: manager closed or no sync file.', xbmc.LOGWARNING)
                 return False
             try:
-                mtime = xbmcvfs.Stat(self.file_path).st_mtime()
+                mtime = self._get_sync_file_mtime(log_details=True)
+                if mtime <= 0.0:
+                    log(f'Periodic sync skipped: sync file missing or mtime unavailable, path: {self.file_path}', xbmc.LOGWARNING)
+                    return False
+                log(f'Current sync file effective mtime: {mtime:.1f}, last known mtime: {self._last_known_mtime:.1f}, path: {self.file_path}')
                 if mtime > self._last_known_mtime + 0.5:   # 0.5s 容差，避免浮点误差
                     log(f'File changed (mtime {mtime:.1f} > {self._last_known_mtime:.1f}), syncing...')
-                    return self.sync()
+                    ret = self.sync()
+                    return ret
             except Exception as e:
                 log(f'Error checking file mtime: {e}\n{traceback.format_exc()}', xbmc.LOGERROR)
             return False

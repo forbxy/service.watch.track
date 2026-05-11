@@ -2,7 +2,7 @@ import os
 import shutil
 import fnmatch
 
-REMOTE = True
+REMOTE = False
 
 def main():
     print("Starting deployment to dev environment...")
@@ -23,7 +23,7 @@ def main():
         print("Creating target directory...")
         os.makedirs(target_dir, exist_ok=True)
 
-    exclude_dirs = {'.git', '.vscode', '.idea', '__pycache__', 'dist', 'tests', '.github', 'dev'}
+    exclude_dirs = {'.git', '.vscode', '.idea', '__pycache__', 'dist', 'tests', '.github', 'dev', '.venv'}
     exclude_files = ['*.pyc', '.gitignore', 'dev_deploy.py', 'build_package.py', '.DS_Store']
 
     print("Cleaning target directory...")
